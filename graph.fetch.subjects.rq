@@ -1,0 +1,4 @@
+CONSTRUCT {?s ?p ?o} WHERE {
+{ SELECT DISTINCT ?s WHERE { GRAPH <${graph}> {?s a ?type} } OFFSET ${offset} LIMIT ${limit} }
+GRAPH <${graph}> {?s ?p ?o}
+}

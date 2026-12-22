@@ -1,0 +1,4 @@
+SELECT DISTINCT ?g WHERE {
+GRAPH ?g { ?s a ?type }
+}
+LIMIT 1000

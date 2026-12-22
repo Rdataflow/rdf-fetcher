@@ -14,11 +14,15 @@ jobs:
         include:
           - endpoint: https://ld.admin.ch/query
             name: lindas
+            list: typed   # GraphDB, queries are killed after 120s
+            subjectsabove: 30000000   # larger graphs are read by subject, as OFFSET is slow
           - endpoint: https://geo.ld.admin.ch/query
             name: geo-admin
+            chunksize: 250000   # larger responses are often cut off by this endpoint
+            retries: 10
 #          - endpoint: https://fedlex.data.admin.ch/sparqlendpoint
 #            name: fedlex
-#            defaultgraph: true
+#            list: default
       fail-fast: false
 
     steps:
@@ -27,19 +31,29 @@ jobs:
           sudo apt-get install lbzip2
       - name: Get list of Graphs 🧊
         run: |
-          until `[ -s graphs.csv ]` ; do curl ${{ matrix.endpoint }} -f -s --compressed -X POST -H 'Accept: text/csv' -H 'Content-Type: application/sparql-query' --data-binary @${{ matrix.defaultgraph && 'default' }}graph.count.rq -o graphs.csv || sleep 5 ; done
+          ./list.sh ${{ matrix.endpoint }} ${{ matrix.list || 'full' }} > graphs.csv
+          cat graphs.csv
       - name: Fetch graphs 🔎
-        continue-on-error: true
+        timeout-minutes: 300
+        env:
+          SUBJECTS_ABOVE: ${{ matrix.subjectsabove }}
+          CHUNKSIZE: ${{ matrix.chunksize }}   # empty: default of fetch.sh
+          RETRIES: ${{ matrix.retries }}
         run: |
           ./fetch.sh graphs.csv ${{ matrix.endpoint }}
       - name: List output
+        if: ${{ !cancelled() }}
         run: |
           cd out ; ls -gorRS
       - name: Upload ${{ matrix.name }} artifact
         id: upload
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: 'out/**'
+          path: |
+            out/**
+            !out/**/*.part
+            !out/**/*.chunk
           compression-level: 0
           if-no-files-found: 'error'

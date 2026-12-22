@@ -1,0 +1,3 @@
+SELECT (COUNT(*) AS ?count) WHERE {
+GRAPH <${graph}> { ?s ?p ?o }
+}
